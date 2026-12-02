@@ -52,3 +52,27 @@ uv run python scripts/41_build_baseline_panel.py --penny 0.25_flag
 * **`edge_12m`:** EDGE estimated directly over the last 252 trading days (instead of the average of overlapping
   21-day estimates); `edge_t` = existing 21-day estimate at the last trading day of t.
 * **`high52`:** daily adjusted close (P) / its maximum over the last 252 trading days.
+
+## Step 2: features from the daily panel (`45_build_portfolio_daily_features.py`)
+
+Module `src/datastream/portfolio_features.py` (definitions in its docstring), tests
+`tests/test_portfolio_features.py`. Output `<data-path>/portfolio/daily_features_<penny>.parquet` plus a yearly
+summary (medians, coverage) for the unit check.
+
+| Feature | Implementation | Deviation / note |
+|---|---|---|
+| `maxret` | max valid daily return in t, ≥ 15 days | – |
+| `idiovol` | std (ddof = 1) of FF3 residuals, daily excess returns in t, ≥ 15 days | daily, not annualised |
+| `betavix` | coefficient on ΔVIX in r − rf = a + b·Mkt-RF + c·ΔVIX, days of t, ≥ 15 days | **VIX from FRED (VIXCLS)**, not Datastream (no Datastream access to the VIX); ΔVIX in index points between consecutive VIX observations |
+| `high52` | Close (adjusted P) at the last trading day of t / max Close over the last 252 trading days, ≥ 200 valid days | – |
+| `turnover` | mean daily VO·1000 / (MV·10⁶ / UP) over months t−11 … t, ≥ 200 days | NASDAQ (current EXMNEM `NAS`, `NMS`) volume divided by 2.0 / 1.8 / 1.6 (before Feb 2001 / Feb–Dec 2001 / 2002–2003) |
+| `amihud` | mean \|r\| / (UP · VO·1000) · 10⁶ over t−11 … t, ≥ 200 days | days with zero volume excluded; same NASDAQ adjustment |
+| `edge_12m` | EDGE over the last 252 trading days (adjusted OHLC), signed, clipped to [0, 0.25] | clipping as in the existing 21-day estimate |
+| `edge_t` | existing 21-day EDGE (`BidAsk_Spread`) at the last trading day of t | – |
+
+Valid day: return not missing and no forward-filled price (`IsFilled`); prices of filled days are not used in
+any window. Fama-French daily factors from the Ken French library via `datastream.ff_data` (cached).
+
+```
+uv run python scripts/45_build_portfolio_daily_features.py --penny 0.25_flag --vix D:/Datastream/External/VIXCLS.csv
+```
