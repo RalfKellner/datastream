@@ -9,6 +9,15 @@ import numpy as np
 from bidask import edge_rolling
 
 
+import argparse
+
+_ap = argparse.ArgumentParser(description="Landis & Skouras filters for the US daily price panel.")
+_ap.add_argument("--penny-mode", default="drop", choices=["drop", "flag"],
+                 help="drop (default, L&S): remove penny stock-months. flag: keep them with IsPenny = 1 and write "
+                      "US_data_panel_filtered_<p>_flag.feather / statics_filtered_<p>_flag.csv (portfolio panel; "
+                      "run 40/41 with --penny <p>_flag)")
+ARGS = _ap.parse_args()
+
 data_path = "D:\\Datastream\\PriceData\\US\\processed"
 
 penny_percentile = 0.25  # lowest quartile as in Landis & Skouras (2021), filter (21)
@@ -194,7 +203,7 @@ price_panel = DSPreprocess.adjust_for_delisting(price_panel, delisting_return=DE
 # Filter (21) - Penny stocks.
 # Note: Landis & Skouras (2021) use the lowest quartile (0.25); penny_percentile is set above.
 logging.info(f"Observations of panel dataframe: {price_panel.shape[0]}")
-price_panel = DSPreprocess.filter_penny_stocks(price_panel, threshold=penny_percentile)
+price_panel = DSPreprocess.filter_penny_stocks(price_panel, threshold=penny_percentile, mode=ARGS.penny_mode)
 # logging.info("Saving monthly thresholds for penny stock selection.")
 
 price_panel.replace([np.inf, -np.inf], np.nan, inplace=True)
@@ -217,7 +226,9 @@ price_panel = price_panel[price_panel['Date'] <= '2025-12-31']
 price_panel = price_panel[price_panel['Date'] > '1993-10-01']
 
 logging.info("Saving data and static information for remaining companies.")
-price_panel.to_feather(os.path.join(data_path, f"US_data_panel_filtered_{penny_percentile}.feather"))
-statics_for_filtered.to_csv(os.path.join(data_path, f"statics_filtered_{penny_percentile}.csv"), index = False)
+tag = f"{penny_percentile}" + ("_flag" if ARGS.penny_mode == "flag" else "")
+price_panel.to_feather(os.path.join(data_path, f"US_data_panel_filtered_{tag}.feather"))
+statics_for_filtered.to_csv(os.path.join(data_path, f"statics_filtered_{tag}.csv"), index = False)
+logging.info(f"Written: US_data_panel_filtered_{tag}.feather, statics_filtered_{tag}.csv")
 
 

@@ -3,6 +3,7 @@
 Reads only the needed columns of the filtered daily panel batch by batch and writes
 monthly_universe_<p>.parquet next to it: DSCD | Date (month end) | n_days | last_day | MarketCAP | Close |
 MTBV | ReturnIndex | first_price_month | last_price_month | delisting_date | size_group (1 = smallest).
+US panel filtered with 22 --penny-mode flag (--penny <p>_flag): additionally IsPenny (penny stock-month flag).
 Month-end values; ReturnIndex includes the delisting return of the filter script.
 
 US: input US_data_panel_filtered_<p>.feather; size_group with NYSE breakpoints (if available).
@@ -71,7 +72,11 @@ def main():
         panel = data / f"US_data_panel_filtered_{args.penny}.feather"
         statics = data / f"statics_filtered_{args.penny}.csv"
         logging.info(f"Reading {panel}")
-        uni = build_monthly_universe(panel, statics, breakpoints=args.breakpoints)
+        import pyarrow.ipc as ipc
+        with open(panel, "rb") as fh:
+            names = ipc.open_file(fh).schema.names
+        cols = UNIVERSE_VALUE_COLUMNS + (["IsPenny"] if "IsPenny" in names else [])   # flagged panel (22 --penny-mode flag)
+        uni = build_monthly_universe(panel, statics, value_columns=cols, breakpoints=args.breakpoints)
 
     uni.to_parquet(out, index=False)
     logging.info(f"{len(uni):,} stock-months, {uni['DSCD'].nunique():,} stocks, "
