@@ -118,3 +118,10 @@ the historical share count (MV/UP) overstates the earlier turnover of stocks tha
 Added `--volume-basis {unadjusted, adjusted}` (45, `daily_features`): adjusted → shares = MV / P, dollar volume =
 P · VO. Diagnostic `scripts/diagnostics/check_volume_adjustment.py`: change of log median volume around split
 days (UP/P jumps) vs. the log split factor; slope ≈ 1 → VO unadjusted, ≈ 0 → VO adjusted.
+
+**Result (2 December 2026):** split diagnostic on the US panel: 7,920 split events, median change in log volume
+−0.12 at 2:1 splits (unadjusted volume would give +0.69), slope −0.33, stable across decades → **VO is adjusted**.
+Rebuilt with `--volume-basis adjusted`: `turnover` H−L +0.3% EW (t = 0.9) / +0.6% VW (t = 1.6), `amihud` +0.2% EW
+(t = 1.0) / −0.2% VW (t = −0.7); all other features unchanged. `adjusted` is now the default of 45 and
+`daily_features`. Remaining sign mismatches (`log_bm` VW, `str_1` VW, `momseas_short`, `high52`, `turnover`) are
+insignificant (|t| ≤ 1.6) and plausible for non-micro US stocks 1994–2025.

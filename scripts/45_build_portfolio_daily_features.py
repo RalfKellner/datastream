@@ -33,9 +33,10 @@ def main():
     ap.add_argument("--penny", default="0.25_flag", help="Tag of the filtered panel (22 --penny-mode flag: 0.25_flag)")
     ap.add_argument("--vix", default="D:/Datastream/External/VIXCLS.csv")
     ap.add_argument("--chunk-size", type=int, default=500, help="Stocks per chunk")
-    ap.add_argument("--volume-basis", default="unadjusted", choices=["unadjusted", "adjusted"],
+    ap.add_argument("--volume-basis", default="adjusted", choices=["unadjusted", "adjusted"],
                     help="Share basis of VO (scripts/diagnostics/check_volume_adjustment.py): unadjusted -> "
-                         "shares = MV/UP, dollar volume = UP*VO; adjusted -> shares = MV/P, dollar volume = P*VO")
+                         "shares = MV/UP, dollar volume = UP*VO; adjusted (default; Datastream VO is adjusted for "
+                         "later capital events, checked 2 Dec 2026) -> shares = MV/P, dollar volume = P*VO")
     args = ap.parse_args()
 
     data = Path(args.data_path)

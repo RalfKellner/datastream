@@ -129,14 +129,14 @@ def _edge_rolling(g: pd.DataFrame) -> pd.Series:
 # ---------------------------------------------------------------------------------------------------------
 
 def daily_features(df: pd.DataFrame, ff_daily: pd.DataFrame, dvix: pd.Series,
-                   nasdaq_stocks: set | None = None, volume_basis: str = "unadjusted") -> pd.DataFrame:
+                   nasdaq_stocks: set | None = None, volume_basis: str = "adjusted") -> pd.DataFrame:
     """Monthly features from daily data of a set of stocks (see module docstring).
 
     ``ff_daily``: index = date, columns Mkt-RF, SMB, HML, RF in decimals. ``dvix``: daily VIX change.
     ``nasdaq_stocks``: Datastream codes with a NASDAQ exchange code (current EXMNEM) for the volume adjustment.
-    ``volume_basis``: "unadjusted" (VO in historical shares: shares = MV / UP, dollar volume = UP * VO) or
-    "adjusted" (VO adjusted for later capital events like P: shares = MV / P, dollar volume = P * VO); see
-    scripts/diagnostics/check_volume_adjustment.py."""
+    ``volume_basis``: "adjusted" (default: Datastream VO is adjusted for later capital events like P, checked
+    with scripts/diagnostics/check_volume_adjustment.py on the US panel: shares = MV / P, dollar volume = P * VO)
+    or "unadjusted" (VO in historical shares: shares = MV / UP, dollar volume = UP * VO)."""
     if volume_basis not in ("unadjusted", "adjusted"):
         raise ValueError(f"volume_basis must be 'unadjusted' or 'adjusted', not {volume_basis!r}")
     d = df[[c for c in DAILY_COLUMNS if c in df.columns]].copy()
@@ -207,7 +207,7 @@ def daily_features(df: pd.DataFrame, ff_daily: pd.DataFrame, dvix: pd.Series,
 
 
 def daily_features_in_chunks(df: pd.DataFrame, ff_daily, dvix, nasdaq_stocks=None, chunk_size=500,
-                             volume_basis: str = "unadjusted") -> pd.DataFrame:
+                             volume_basis: str = "adjusted") -> pd.DataFrame:
     """daily_features over chunks of stocks (limits memory of the intermediate arrays)."""
     stocks = df["Stock"].drop_duplicates().to_list()
     df = df.set_index("Stock", drop=False).sort_index()

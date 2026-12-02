@@ -89,8 +89,8 @@ DEFINITIONS = """
 | `idiovol` | Std. dev. of daily FF3 residuals in *t* (≥ 15 days; daily, not annualised) |
 | `betavix` | Coefficient on ΔVIX (index points) in r − rf = a + b·Mkt-RF + c·ΔVIX, days of *t* (≥ 15) |
 | `high52` | Adjusted close at the end of *t* / max adjusted close over the last 252 trading days (≥ 200) |
-| `turnover` | Mean daily volume / shares outstanding (MV/UP) over months *t−11 … t* (≥ 200 days); NASDAQ volume Gao–Ritter adjusted |
-| `amihud` | Mean \\|r_d\\| / (UP·volume) in USD × 10⁶ over *t−11 … t* (≥ 200 days, zero-volume days excluded); NASDAQ adjusted |
+| `turnover` | Mean daily volume / shares outstanding over months *t−11 … t* (≥ 200 days); shares = MV / P on the same split-adjusted basis as Datastream VO; NASDAQ volume Gao–Ritter adjusted |
+| `amihud` | Mean \\|r_d\\| / (P·VO) in USD × 10⁶ over *t−11 … t* (≥ 200 days, zero-volume days excluded; P·VO = dollar volume, both split-adjusted); NASDAQ adjusted |
 | `edge_12m` | EDGE spread over the last 252 trading days (≥ 200), clipped to [0, 0.25] |
 | `indmom` | **Robustness only.** VW return of the stock's TRBC industry group over *t−5 … t*, excluding the stock (weights: market value at *t−1*) |
 | `nyse_p20`, `nyse_p50` | NYSE breakpoints of the month (USD m) |
@@ -115,6 +115,11 @@ DEVIATIONS = """
 7. **`edge_12m`** is estimated over 252 trading days directly (not the mean of overlapping 21-day estimates).
 8. **Monthly windows** are computed on a complete monthly grid per stock, so a window never spans a missing month
    (stricter than the baseline's row-based `mom_12_2`).
+9. **Volume basis.** Datastream VO is adjusted for later capital events (like P): around 7,920 split days, log
+   volume does not jump with the split factor (median change −0.12 at 2:1 splits instead of +0.69). Turnover and
+   dollar volume therefore use the adjusted price P (shares = MV / P). Dividing VO by the historical share count
+   (MV / UP) would build look-ahead into `turnover` and `amihud` (stocks that split later are future winners); the
+   first build showed this as a turnover H−L of +1.5% per month, t = 6.9.
 
 Full log: `CHANGES_portfolio_panel.md`, `CHANGES_delisting.md` in the repository.
 """
