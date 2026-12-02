@@ -13,10 +13,11 @@ Output (``daily_features``): one row per stock and month end t, using only days 
                points (FRED VIXCLS; change between consecutive VIX observations)          (>= 15 valid days)
     high52     Close at the last trading day of t / max of the daily Close over the last 252 trading days
                (adjusted prices)                                                          (>= 200 valid days)
-    turnover   mean daily turnover over the months t-11 .. t: volume / shares outstanding, shares = MV / UP
-               (VO in thousands of shares, MV in millions); NASDAQ volume divided by the Gao & Ritter (2010)
+    turnover   mean daily turnover over the months t-11 .. t: volume / shares outstanding, shares = MV / price
+               (VO in thousands of shares, MV in millions; price = UP or adjusted P, matching the share basis of
+               VO, ``volume_basis``); NASDAQ volume divided by the Gao & Ritter (2010)
                factor (2.0 before Feb 2001, 1.8 Feb-Dec 2001, 1.6 2002-2003, 1.0 from 2004) (>= 200 valid days)
-    amihud     mean of |r_d| / (UP_d * shares traded_d) over t-11 .. t, USD, x 1e6; days with zero volume
+    amihud     mean of |r_d| / (price_d * shares traded_d) over t-11 .. t, USD, x 1e6; days with zero volume
                are excluded (ratio undefined); same NASDAQ adjustment                      (>= 200 valid days)
     edge_12m   EDGE spread (Ardia, Guidotti & Kroencke, 2024) over the last 252 trading days from daily
                adjusted OHLC, signed estimate clipped to [0, 0.25] as in the 21-day estimate (>= 200 valid days)
@@ -128,11 +129,16 @@ def _edge_rolling(g: pd.DataFrame) -> pd.Series:
 # ---------------------------------------------------------------------------------------------------------
 
 def daily_features(df: pd.DataFrame, ff_daily: pd.DataFrame, dvix: pd.Series,
-                   nasdaq_stocks: set | None = None) -> pd.DataFrame:
+                   nasdaq_stocks: set | None = None, volume_basis: str = "unadjusted") -> pd.DataFrame:
     """Monthly features from daily data of a set of stocks (see module docstring).
 
     ``ff_daily``: index = date, columns Mkt-RF, SMB, HML, RF in decimals. ``dvix``: daily VIX change.
-    ``nasdaq_stocks``: Datastream codes with a NASDAQ exchange code (current EXMNEM) for the volume adjustment."""
+    ``nasdaq_stocks``: Datastream codes with a NASDAQ exchange code (current EXMNEM) for the volume adjustment.
+    ``volume_basis``: "unadjusted" (VO in historical shares: shares = MV / UP, dollar volume = UP * VO) or
+    "adjusted" (VO adjusted for later capital events like P: shares = MV / P, dollar volume = P * VO); see
+    scripts/diagnostics/check_volume_adjustment.py."""
+    if volume_basis not in ("unadjusted", "adjusted"):
+        raise ValueError(f"volume_basis must be 'unadjusted' or 'adjusted', not {volume_basis!r}")
     d = df[[c for c in DAILY_COLUMNS if c in df.columns]].copy()
     d["Date"] = pd.to_datetime(d["Date"])
     d = d.sort_values(["Stock", "Date"]).reset_index(drop=True)
@@ -168,9 +174,12 @@ def daily_features(df: pd.DataFrame, ff_daily: pd.DataFrame, dvix: pd.Series,
     if nasdaq_stocks:
         nas = d["Stock"].isin(nasdaq_stocks).to_numpy()
         vol = np.where(nas, vol / gao_ritter_factor(d["Date"]), vol)
-    shares = d["MarketCAP"].to_numpy(dtype=float) * 1e6 / d["UnadjClose"].to_numpy(dtype=float)
+    # price on the same share basis as VO (adjusted P: filled days already set to missing above)
+    px = (d["UnadjClose"] if volume_basis == "unadjusted" else d["Close"]).to_numpy(dtype=float)
+    px = np.where(px > 0, px, np.nan)
+    shares = d["MarketCAP"].to_numpy(dtype=float) * 1e6 / px
     to = np.where(d["valid"] & (shares > 0) & np.isfinite(vol), vol / shares, np.nan)
-    dollar = d["UnadjClose"].to_numpy(dtype=float) * vol
+    dollar = px * vol
     ami = np.where(d["valid"] & (dollar > 0), np.abs(r.to_numpy()) / dollar * 1e6, np.nan)
     mm = pd.DataFrame({"Stock": d["Stock"], "Date": d["Month"], "to_s": np.nan_to_num(to), "to_n": np.isfinite(to),
                        "am_s": np.nan_to_num(ami), "am_n": np.isfinite(ami)})
@@ -197,13 +206,14 @@ def daily_features(df: pd.DataFrame, ff_daily: pd.DataFrame, dvix: pd.Series,
     return m[[c for c in cols if c in m.columns]]
 
 
-def daily_features_in_chunks(df: pd.DataFrame, ff_daily, dvix, nasdaq_stocks=None, chunk_size=500) -> pd.DataFrame:
+def daily_features_in_chunks(df: pd.DataFrame, ff_daily, dvix, nasdaq_stocks=None, chunk_size=500,
+                             volume_basis: str = "unadjusted") -> pd.DataFrame:
     """daily_features over chunks of stocks (limits memory of the intermediate arrays)."""
     stocks = df["Stock"].drop_duplicates().to_list()
     df = df.set_index("Stock", drop=False).sort_index()
     out = []
     for i in range(0, len(stocks), chunk_size):
         part = df.loc[stocks[i:i + chunk_size]].reset_index(drop=True)
-        out.append(daily_features(part, ff_daily, dvix, nasdaq_stocks))
+        out.append(daily_features(part, ff_daily, dvix, nasdaq_stocks, volume_basis=volume_basis))
         logger.info(f"daily features: {min(i + chunk_size, len(stocks)):,} of {len(stocks):,} stocks")
     return pd.concat(out, ignore_index=True)

@@ -33,6 +33,9 @@ def main():
     ap.add_argument("--penny", default="0.25_flag", help="Tag of the filtered panel (22 --penny-mode flag: 0.25_flag)")
     ap.add_argument("--vix", default="D:/Datastream/External/VIXCLS.csv")
     ap.add_argument("--chunk-size", type=int, default=500, help="Stocks per chunk")
+    ap.add_argument("--volume-basis", default="unadjusted", choices=["unadjusted", "adjusted"],
+                    help="Share basis of VO (scripts/diagnostics/check_volume_adjustment.py): unadjusted -> "
+                         "shares = MV/UP, dollar volume = UP*VO; adjusted -> shares = MV/P, dollar volume = P*VO")
     args = ap.parse_args()
 
     data = Path(args.data_path)
@@ -62,7 +65,9 @@ def main():
     if df["Date"].max() > ff.index.max():
         logging.warning("The daily panel extends beyond the Fama-French data: idiovol/betavix missing there.")
 
-    feats = pf.daily_features_in_chunks(df, ff, pf.vix_changes(vix), nasdaq, chunk_size=args.chunk_size)
+    logging.info(f"Volume basis: {args.volume_basis}")
+    feats = pf.daily_features_in_chunks(df, ff, pf.vix_changes(vix), nasdaq, chunk_size=args.chunk_size,
+                                        volume_basis=args.volume_basis)
     out = out_dir / f"daily_features_{args.penny}.parquet"
     feats.to_parquet(out, index=False)
 

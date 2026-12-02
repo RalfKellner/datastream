@@ -105,3 +105,16 @@ Implementation choices (also in the README's deviation list):
 ```
 uv run python scripts/46_build_portfolio_panel.py
 ```
+
+## First US run (2 December 2026) and volume basis
+
+Checks of the first run: look-ahead clean (1.69 m pairs, max. difference 0), market check corr. 0.9989,
+tracking error 0.75% p.a., +0.31% p.a. vs. Mkt-RF + RF; no feature below 80% non-micro coverage; 8,570 exits,
+397 without a return in the exit month. Decile sign mismatches with |t| < 0.8: `log_bm` VW, `str_1` VW,
+`momseas_short`, `high52`. **`turnover` H−L +1.5% per month (t = 6.9 EW, 5.1 VW) and `amihud` H−L negative
+(t ≈ −2.7)** – suspected look-ahead: if Datastream VO is adjusted for later capital events (like P), dividing it by
+the historical share count (MV/UP) overstates the earlier turnover of stocks that split later (future winners).
+
+Added `--volume-basis {unadjusted, adjusted}` (45, `daily_features`): adjusted → shares = MV / P, dollar volume =
+P · VO. Diagnostic `scripts/diagnostics/check_volume_adjustment.py`: change of log median volume around split
+days (UP/P jumps) vs. the log split factor; slope ≈ 1 → VO unadjusted, ≈ 0 → VO adjusted.

@@ -119,3 +119,16 @@ def test_load_vix_fred_format(tmp_path):
     v = pf.load_vix(p)
     assert len(v) == 2 and v.iloc[-1] == 13.85
     assert pf.vix_changes(v).iloc[0] == pytest.approx(13.85 - 12.47)
+
+
+def test_volume_basis_adjusted_uses_adjusted_price():
+    df, ff, vix = _synthetic()
+    df["UnadjClose"] = df["Close"] * 2.0          # e.g. a later 2:1 split: unadjusted price twice the adjusted one
+    unadj = pf.daily_features(df, ff, pf.vix_changes(vix)).set_index("Date")
+    adj = pf.daily_features(df, ff, pf.vix_changes(vix), volume_basis="adjusted").set_index("Date")
+    m = pd.Timestamp("2001-04-30")
+    # shares = MV/UP is half of MV/P -> turnover twice as high with the unadjusted basis
+    assert unadj.loc[m, "turnover"] == pytest.approx(2 * adj.loc[m, "turnover"])
+    assert adj.loc[m, "amihud"] == pytest.approx(2 * unadj.loc[m, "amihud"])
+    with pytest.raises(ValueError):
+        pf.daily_features(df, ff, pf.vix_changes(vix), volume_basis="other")
