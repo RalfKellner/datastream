@@ -76,3 +76,32 @@ any window. Fama-French daily factors from the Ken French library via `datastrea
 ```
 uv run python scripts/45_build_portfolio_daily_features.py --penny 0.25_flag --vix D:/Datastream/External/VIXCLS.csv
 ```
+
+## Step 3: assembly and handoff checks (`46_build_portfolio_panel.py`)
+
+Module `src/datastream/portfolio_panel.py` (definitions in its docstring and in the generated README), tests
+`tests/test_portfolio_panel.py`. Output in `<firm root>/Paneldata/portfolio/`: `portfolio_panel_us_v1.parquet`,
+`portfolio_panel_us_v1_README.md` (columns, code version, run date, deviations, check results),
+`coverage_us_v1.csv`, `decile_check_us_v1.csv`, `checks_us_v1.json`.
+
+Implementation choices (also in the README's deviation list):
+
+* **Firm-level market value** for `me`, `log_me`, `log_bm` (baseline `bm`), `ep` (baseline `ep`). The baseline's
+  `validation.characteristics` uses the line market value; identical for single-line firms.
+* **Monthly windows on a complete monthly grid per stock.** The baseline's row-based `mom_12_2` can span a missing
+  month when the month t itself follows a gap; here every window over a missing month is missing.
+* **NYSE breakpoints** (20th / 50th percentile) of firm `me` over firms with current exchange code `NYS`, one value
+  per firm (Worldscope ID) and month, all rows (penny months included).
+* **Targets:** `ret_fwd` = `ret` of t+1 (consecutive months). Exit month of a dead stock = month of its delisting
+  date if it trades in that month (then `ret_fwd` is the partial-month return), otherwise the month after its last
+  row (`ret_fwd` missing). `delist_fwd` = 1 in the month before the exit month; `ret_fwd_dl30` compounds −30% for
+  every exit (missing `ret_fwd` counted as 0).
+* **`indmom`:** leave-one-out value-weighted TRBC industry-group return, weights = line market value at t−1,
+  compounded over t−5 … t (all 6 months); stored as robustness-only.
+* **Checks:** look-ahead (`ret_fwd` at t = `ret` at t+1), delisting counts, market check (VW `ret_fwd` of non-micro
+  in-universe stocks vs. Mkt-RF + RF of t+1), coverage of non-micro firm-months from 1999 (< 80% flagged), monthly
+  decile sorts (non-micro, in universe, ≥ 100 stocks) with EW/VW high-minus-low `exret_fwd` and expected signs.
+
+```
+uv run python scripts/46_build_portfolio_panel.py
+```
