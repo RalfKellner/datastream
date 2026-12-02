@@ -58,7 +58,7 @@ exchange configuration.
 |---|---|---|
 | 3.1 | Right after the STATIC download: every code of the lists has static data, every folder holds the right list, no Excel-mangled codes. | `20_check_statics.py --root D:/Datastream/PriceData/EU --batched <EU_DSCD_batched.xlsx> [--dscd EU_DSCD.csv]` |
 | 3.2 | Raw Excel files → one daily panel per list (+ `statics.csv`). | `21_load_price_panels.py --region EU` |
-| 3.3 | Landis & Skouras filters, delisting dates from the ENAME status text (fallback: last non-zero return) and delisting return (see `CHANGES_delisting.md`), penny stocks (lowest quartile), spreads. Check: `diagnostics/check_delisting_dates.py --region <US|EU> --panels`. | U.S.: `22_filter_prices_us.py`<br>Europe: `22_filter_prices_eu.py` (country by country; reuses its country split while panels and static filters are unchanged) |
+| 3.3 | Landis & Skouras filters, delisting dates from the ENAME status text (fallback: last non-zero return) (delisting return off by default, see `CHANGES_delisting.md`), penny stocks (lowest quartile), spreads. Check: `diagnostics/check_delisting_dates.py --region <US|EU> --panels`. | U.S.: `22_filter_prices_us.py`<br>Europe: `22_filter_prices_eu.py` (country by country; reuses its country split while panels and static filters are unchanged) |
 
 Outputs: U.S. `US_data_panel_filtered_0.25.feather`; Europe `EU_data_panel_filtered_0.25/<COUNTRY>.feather`
 (load with `datastream.utils.load_filtered_eu`), `filter_report_0.25.csv`; both `statics_filtered_0.25.csv`.

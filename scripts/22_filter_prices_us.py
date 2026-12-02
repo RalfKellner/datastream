@@ -16,7 +16,7 @@ penny_percentile = 0.25  # lowest quartile as in Landis & Skouras (2021), filter
 # Delisting return (own addition, not part of L&S; see CHANGES_review.md and CHANGES_delisting.md).
 # None switches it off. DELISTING_RETURN_TYPES: None = every delisted stock; or a subset of
 # {"merger", "performance", "unknown"} (types from the ENAME status text; not time-consistent).
-DELISTING_RETURN = -0.35
+DELISTING_RETURN = None   # main version without delisting return (L&S); robustness check: -0.35
 DELISTING_RETURN_TYPES = None
 
 # read statics and determine delisting date

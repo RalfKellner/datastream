@@ -45,8 +45,11 @@ In the September review this showed up as the filter (13) warning for ≈ 7,800 
    panel.
 4. **Delisting return by type (optional):** `adjust_for_delisting(..., apply_to_types=...)`. All delisted
    stocks are truncated; only the listed types receive the delisting return. US: `DELISTING_RETURN_TYPES`
-   at the top of the script; Europe: `--delisting-return-types`. **Default: all types** (−35% for every
-   delisted stock with a date).
+   at the top of the script; Europe: `--delisting-return-types` (default: all types).
+5. **Default delisting return switched off (decision 2 December 2026).** Main version without delisting
+   return, as in Landis & Skouras (2021): US `DELISTING_RETURN = None`, Europe `--delisting-return` default
+   `nan`. Robustness check: US `DELISTING_RETURN = -0.35`, Europe `--delisting-return -0.35` (all types).
+   Delisted stocks are truncated at their delisting date in both versions.
 
 Result for the US statics above (static-filter universe): 12,361 dead lines (EXPIRED now counted as dead as
 well); 9,570 with a date in the text, the remaining ≈ 2,800 get the fallback date where the panel has a
@@ -74,14 +77,23 @@ in the 2010s. Consequences:
 
 * The type is reported, but it should **not** be used to switch the delisting return on and off in research
   results without a time-consistent rule.
-* With the default (all types), the uniform −35% now reaches about twice as many stocks as before (the
+* With −35% for all types (robustness check), the uniform −35% reaches about twice as many stocks as before (the
   previous code reached only the `DELIST.` lines, so none of the 1995–2004 takeovers written as
   `MERGER ...`, but all post-2008 takeovers). The uniform −35% treats takeovers (typically positive announcement returns) like
   performance-related delistings (Shumway, 1997: ≈ −30% for performance-related NYSE/AMEX delistings).
-* The delisting return is not part of Landis & Skouras (2021). Results should be shown without it
-  (`DELISTING_RETURN = None` / `--delisting-return nan`) as a robustness check, or the default should be
-  switched off. Open decision; a time-consistent alternative would be a price-based rule (e.g. delisting return
-  only if the stock lost a large part of its value before delisting or traded below a price threshold).
+* The delisting return is not part of Landis & Skouras (2021); it is therefore switched off by default (point 5)
+  and kept as a robustness check. A time-consistent alternative would be a price-based rule (e.g. delisting
+  return only if the stock lost a large part of its value before delisting or traded below a price threshold).
+
+## US diagnostic (2 December 2026, all 38,888 US lines, `--panels`)
+
+* Text date minus last non-zero return (10,911 dead lines with both): median 1 day, 25%–75%: 0–5 days,
+  5%–95%: −1 to 52 days. The text date is essentially the last trading day, so the fallback (last non-zero
+  return) is consistent with it.
+* 125 lines with the text date more than 31 days before the last non-zero return, 147 more than 365 days after
+  it (≈ 2.5%; partly non-common lines removed by filter 1).
+* Fallback date for 2,840 dead lines (2,698 merger texts); 222 remain without a date (mostly `DEAD - DEAD`,
+  `EXPIRED`); they have no non-zero return and are removed by filter (11).
 
 ## How to check
 

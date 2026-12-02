@@ -269,7 +269,8 @@ def main():
     ap.add_argument("--data-path", default="D:/Datastream/PriceData/EU/processed")
     ap.add_argument("--penny", type=float, default=0.25, help="Penny-stock quantile per country (L&S: 0.25)")
     ap.add_argument("--min-stocks", type=int, default=20, help="Filter (6): minimum stocks per country (0 = off)")
-    ap.add_argument("--delisting-return", type=float, default=-0.35, help="Set to nan to switch off")
+    ap.add_argument("--delisting-return", type=float, default=float("nan"),
+                    help="Delisting return, e.g. -0.35 (default nan = off, main version; see CHANGES_delisting.md)")
     ap.add_argument("--delisting-return-types", nargs="+", default=None,
                     choices=["merger", "performance", "unknown"],
                     help="Only these delisting types (from ENAME) get the delisting return (default: all; "
