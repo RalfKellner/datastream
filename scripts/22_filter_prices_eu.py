@@ -41,6 +41,7 @@ import pandas as pd
 from bidask import edge_rolling
 
 from datastream.preprocessing.filter import DSPreprocess
+from datastream.preprocessing import delisting as dl
 
 logging.basicConfig(format="%(asctime)s : %(levelname)s : %(message)s", level=logging.INFO)
 
@@ -179,7 +180,7 @@ def split_by_country(data_path: str, split_dir: str, kept: set, country_of: dict
 
 
 def filter_country(c: str, split_dir: str, statics: pd.DataFrame, args, track: Tracker,
-                   delisting_return, kept: set) -> pd.DataFrame | None:
+                   delisting_return, kept: set, filled_dates: dict) -> pd.DataFrame | None:
     """All non-static filters for one country. Returns the filtered panel or None (country dropped)."""
     folder = os.path.join(split_dir, c)
     if not os.path.isdir(folder):
@@ -214,7 +215,8 @@ def filter_country(c: str, split_dir: str, statics: pd.DataFrame, args, track: T
         return None
     track("(6) countries with few stocks", panel, country=c)
 
-    st_c = statics[statics["GEOGN"] == c]
+    st_c = dl.fill_missing_delisting_dates(statics[statics["GEOGN"] == c], panel)
+    filled_dates.update(st_c.loc[st_c["DelistingDateSource"] == "last_return"].set_index("DSCD")["DelistingDate"])
     step("(7) implausible returns", DSPreprocess.filter_implausible_returns)
     step("(13) padded values before delisting", DSPreprocess.filter_padded_values_delistings, st_c, keep_padded=9)
     step("(12) short history", DSPreprocess.filter_short_history_stocks, threshold=120)
@@ -236,8 +238,11 @@ def filter_country(c: str, split_dir: str, statics: pd.DataFrame, args, track: T
 
     panel.replace([np.inf, -np.inf], np.nan, inplace=True)
     if "DelistingDate" not in panel.columns:
-        panel = panel.merge(st_c[["DSCD", "DelistingDate"]], left_on="Stock", right_on="DSCD", how="left")
-    step("(own) delisting adjustment", DSPreprocess.adjust_for_delisting, delisting_return=delisting_return)
+        panel = panel.merge(st_c[["DSCD", "DelistingDate", "DelistingType"]], left_on="Stock", right_on="DSCD",
+                            how="left")
+    types = None if args.delisting_return_types is None else set(args.delisting_return_types)
+    step("(own) delisting adjustment", DSPreprocess.adjust_for_delisting, delisting_return=delisting_return,
+         apply_to_types=types)
     panel = apply_eur_delisting(panel, delisting_return)
 
     # Filter (21) - penny stocks on the EUR unadjusted price (comparable across legacy-currency and euro lines)
@@ -265,6 +270,10 @@ def main():
     ap.add_argument("--penny", type=float, default=0.25, help="Penny-stock quantile per country (L&S: 0.25)")
     ap.add_argument("--min-stocks", type=int, default=20, help="Filter (6): minimum stocks per country (0 = off)")
     ap.add_argument("--delisting-return", type=float, default=-0.35, help="Set to nan to switch off")
+    ap.add_argument("--delisting-return-types", nargs="+", default=None,
+                    choices=["merger", "performance", "unknown"],
+                    help="Only these delisting types (from ENAME) get the delisting return (default: all; "
+                         "the types are not time-consistent, see CHANGES_delisting.md)")
     ap.add_argument("--start", default="1993-10-01", help="First date kept in the output (exclusive)")
     ap.add_argument("--end", default="2025-12-31", help="Last date kept in the output")
     ap.add_argument("--countries", nargs="+", default=None, help="GEOGN names (default: config/eu_countries.csv)")
@@ -280,8 +289,9 @@ def main():
     statics[cols] = statics[cols].astype(str)
     statics["DSCD"] = statics["DSCD"].str.strip()
     statics = statics.drop_duplicates("DSCD")
-    delist_str = statics["ENAME"].str.extract(r"DELIST\.(\d{2}/\d{2}/\d{2})")[0]
-    statics["DelistingDate"] = pd.to_datetime(delist_str, format="%d/%m/%y", errors="coerce")
+    # delisting date and type from the ENAME status text (all formats, see CHANGES_delisting.md); dead
+    # lines without a date get the last day with a non-zero return per country in filter_country
+    statics = dl.parse_delisting_info(statics)
     statics["BDATE"] = pd.to_datetime(statics["BDATE"], errors="coerce")
 
     if args.countries:
@@ -313,9 +323,10 @@ def main():
     out_dir = os.path.join(data_path, f"EU_data_panel_filtered_{tag}")
     os.makedirs(out_dir, exist_ok=True)
     remaining = []
+    filled_dates = {}   # DSCD -> delisting date from the last non-zero return (dead lines without ENAME date)
     for c in countries:
         logging.info(f"===== {c} =====")
-        res = filter_country(c, split_dir, statics, args, track, delisting_return, kept)
+        res = filter_country(c, split_dir, statics, args, track, delisting_return, kept, filled_dates)
         out_file = os.path.join(out_dir, f"{c}.feather")
         if res is None or res.empty:
             if os.path.exists(out_file):
@@ -327,6 +338,11 @@ def main():
         del res
         gc.collect()
 
+    m = statics["DSCD"].isin(set(filled_dates))
+    statics.loc[m, "DelistingDate"] = statics.loc[m, "DSCD"].map(filled_dates)
+    statics.loc[m, "DelistingDateSource"] = "last_return"
+    logging.info("Dead lines by delisting type and date source (countries of this run):\n"
+                 + dl.summarize(statics[statics["GEOGN"].isin(countries)]).to_string())
     statics[statics["DSCD"].isin(set(remaining))].to_csv(
         os.path.join(data_path, f"statics_filtered_{tag}.csv"), index=False)
     report = track.frame(countries)   # report columns: the countries of this run
