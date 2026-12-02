@@ -1103,16 +1103,24 @@ class DSPreprocess:
 
         # Diagnostic: dead stocks whose delisting date could not be parsed from ENAME are not truncated
         # by this filter (their padded tail is then only handled by the staleness filter (14)).
-        if "ENAME" in statics.columns:
+        if "IsDead" in statics.columns:
+            dead_wo_date = statics["IsDead"].astype(bool) & statics["DelistingDate"].isna()
+        elif "ENAME" in statics.columns:
             dead_wo_date = statics["ENAME"].astype(str).str.contains("DEAD", na=False) & statics["DelistingDate"].isna()
-            if dead_wo_date.any():
-                print(f"Filter (13) warning: {int(dead_wo_date.sum())} stocks contain 'DEAD' in ENAME but have no "
-                      f"parsable delisting date; they are not truncated by this filter.")
+        else:
+            dead_wo_date = pd.Series(False, index=statics.index)
+        if dead_wo_date.any():
+            print(f"Filter (13) warning: {int(dead_wo_date.sum())} dead stocks have no delisting date "
+                  f"(neither in ENAME nor from the panel); they are not truncated by this filter.")
 
         statics_unique = statics.drop_duplicates(subset="DSCD", keep="first")
+        # delisting info carried into the panel (DelistingType is used by adjust_for_delisting)
+        info_cols = ["DSCD", "DelistingDate"] + [c for c in ("DelistingType", "DelistingDateSource")
+                                                 if c in statics_unique.columns]
+        panel = panel.drop(columns=[c for c in info_cols[1:] if c in panel.columns])
 
         panel_merged = panel.merge(
-            statics_unique[["DSCD", "DelistingDate"]],
+            statics_unique[info_cols],
             how="inner",
             left_on="Stock",
             right_on="DSCD"
@@ -1652,7 +1660,8 @@ class DSPreprocess:
         return panel_filtered
 
     @staticmethod
-    def adjust_for_delisting(panel, delisting_return=-0.35, flag_col="DelistingReturnApplied"):
+    def adjust_for_delisting(panel, delisting_return=-0.35, flag_col="DelistingReturnApplied",
+                             apply_to_types=None, type_col="DelistingType"):
         """
         Adjusts the panel for delisting events (own addition; not part of Landis & Skouras, 2021).
 
@@ -1680,6 +1689,11 @@ class DSPreprocess:
                                   'Stock', 'Date', 'Return', 'ReturnIndex' and 'DelistingDate'.
             delisting_return (float or None): Delisting return (default -0.35). None disables it.
             flag_col (str): Name of the flag column.
+            apply_to_types (iterable or None): Only stocks whose `type_col` is in this set receive the
+                                  delisting return (e.g. {"performance", "unknown"}); all delisted stocks are
+                                  still truncated. None (default): every stock with a DelistingDate. See
+                                  CHANGES_delisting.md: the type from the status text is not time-consistent.
+            type_col (str): Column with the delisting type (preprocessing.delisting.parse_delisting_info).
 
         Returns:
             pd.DataFrame: A copy of the input panel with delisting adjustments applied.
@@ -1702,6 +1716,10 @@ class DSPreprocess:
         panel_filtered = panel_filtered.sort_values(["Stock", "Date"])
         is_last = ~panel_filtered["Stock"].duplicated(keep="last")
         mask_last_delisted = is_last & panel_filtered["DelistingDate"].notna()
+        if apply_to_types is not None:
+            if type_col not in panel_filtered.columns:
+                raise KeyError(f"apply_to_types needs the column {type_col}")
+            mask_last_delisted &= panel_filtered[type_col].isin(set(apply_to_types))
 
         ret = panel_filtered.loc[mask_last_delisted, "Return"]
         panel_filtered.loc[mask_last_delisted, "Return"] = (

@@ -4,6 +4,7 @@ import os
 import logging
 logging.basicConfig(format='%(asctime)s : %(levelname)s : %(message)s', level=logging.INFO)
 from datastream.preprocessing.filter import DSPreprocess
+from datastream.preprocessing import delisting as dl
 import numpy as np
 from bidask import edge_rolling
 
@@ -12,10 +13,17 @@ data_path = "D:\\Datastream\\PriceData\\US\\processed"
 
 penny_percentile = 0.25  # lowest quartile as in Landis & Skouras (2021), filter (21)
 
+# Delisting return (own addition, not part of L&S; see CHANGES_review.md and CHANGES_delisting.md).
+# None switches it off. DELISTING_RETURN_TYPES: None = every delisted stock; or a subset of
+# {"merger", "performance", "unknown"} (types from the ENAME status text; not time-consistent).
+DELISTING_RETURN = None   # main version without delisting return (L&S); robustness check: -0.35
+DELISTING_RETURN_TYPES = None
+
 # read statics and determine delisting date
 statics = pd.read_csv(os.path.join(data_path, "statics.csv"))
-delist_str = statics["ENAME"].str.extract(r"DELIST\.(\d{2}/\d{2}/\d{2})")[0]
-statics["DelistingDate"] = pd.to_datetime(delist_str, format="%d/%m/%y", errors="coerce")
+# delisting date and type from the ENAME status text (all formats, see CHANGES_delisting.md);
+# dead lines without a date get the last day with a non-zero return further below
+statics = dl.parse_delisting_info(statics)
 statics['BDATE'] = pd.to_datetime(statics['BDATE'])
 
 string_columns = ['DSCD', 'ENAME', 'EXMNEM', 'GEOGN', 'ISIN', 'ISINID', 'LOC', 'PCUR', 'TRAC', 'WC05601', 'TYPE', 'TR1N','TR2N','TR3N', 'CURRENCY']
@@ -61,6 +69,10 @@ statics = statics[statics['GEOGN'] == 'UNITED STATES']
 logging.info(f"Number of companies after removing non-regional companies: {statics.shape[0]}")
 
 logging.info(f"Number of stocks with price data: {len(price_panel["Stock"].unique())}")
+
+# Dead lines without a date in ENAME: delisting date = last day with a non-zero return (raw panel)
+statics = dl.fill_missing_delisting_dates(statics, price_panel)
+logging.info("Dead lines by delisting type and date source:\n" + dl.summarize(statics).to_string())
 
 ### Remove companies without return index information
 logging.info(f"Observations of panel dataframe: {price_panel.shape[0]}")
@@ -176,7 +188,8 @@ price_panel = DSPreprocess.handle_missings(price_panel, statics, country='UNITED
 # The penny filter may still remove the adjusted row from the universe of that month.
 # delisting_return=None switches the adjustment off (see CHANGES_review.md for caveats).
 price_panel.replace([np.inf, -np.inf], np.nan, inplace=True)
-price_panel = DSPreprocess.adjust_for_delisting(price_panel, delisting_return=-0.35)
+price_panel = DSPreprocess.adjust_for_delisting(price_panel, delisting_return=DELISTING_RETURN,
+                                                apply_to_types=DELISTING_RETURN_TYPES)
 
 # Filter (21) - Penny stocks.
 # Note: Landis & Skouras (2021) use the lowest quartile (0.25); penny_percentile is set above.
