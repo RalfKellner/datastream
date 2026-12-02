@@ -200,3 +200,30 @@ def test_handle_missings_does_not_fill_volume_and_flags_filled_rows():
     assert np.isnan(out.Volume.iloc[1])               # volume no longer forward filled
     assert out.Close.iloc[1] == 1.0                   # prices still forward filled
     assert out.IsFilled.tolist() == [False, True, False]
+
+
+def test_penny_filter_flag_mode_keeps_rows_and_matches_drop_mode():
+    rng = np.random.default_rng(0)
+    days = pd.bdate_range("2020-01-01", "2020-04-30")
+    rows = []
+    for k in range(20):
+        price = 1.0 + k                                   # stock 0 is the cheapest
+        for d in days:
+            rows.append({"Stock": f"S{k}", "Date": d, "UnadjClose": price * (1 + 0.01 * rng.standard_normal())})
+    panel = pd.DataFrame(rows)
+    dropped = DSPreprocess.filter_penny_stocks(panel, threshold=0.25)
+    flagged = DSPreprocess.filter_penny_stocks(panel, threshold=0.25, mode="flag")
+    assert len(flagged) == len(panel)
+    assert set(flagged["IsPenny"].unique()) <= {0, 1}
+    kept = flagged[flagged["IsPenny"] == 0]
+    assert len(kept) == len(dropped)
+    assert set(map(tuple, kept[["Stock", "Date"]].values)) == set(map(tuple, dropped[["Stock", "Date"]].values))
+    # January has no previous month -> never flagged; later months flag the cheapest stocks
+    assert flagged.loc[flagged["Date"].dt.month == 1, "IsPenny"].sum() == 0
+    assert flagged.loc[(flagged["Stock"] == "S0") & (flagged["Date"].dt.month == 3), "IsPenny"].eq(1).all()
+
+
+def test_penny_filter_rejects_unknown_mode():
+    panel = pd.DataFrame({"Stock": ["A"], "Date": [pd.Timestamp("2020-01-02")], "UnadjClose": [1.0]})
+    with pytest.raises(ValueError):
+        DSPreprocess.filter_penny_stocks(panel, mode="keep")

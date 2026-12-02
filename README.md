@@ -115,7 +115,7 @@ Check: `analyses/03_baseline_validation.ipynb`.
 | `config/derived_variables.csv` | Variables computed by the pipeline (formula, inputs, function) |
 | `config/firm_relations.csv` | Accounting identities used by the firm-variable checks |
 | `NOTES_EU_data.md` | European data: currencies, filters, Worldscope currency and bm/ep checks |
-| `CHANGES_review.md`, `CHANGES_filter1_name_screen.md`, `CHANGES_firm_import.md`, `CHANGES_ws_dating.md`, `CHANGES_delisting.md` | Changes to the filters and the firm-data pipeline (old script numbers, see below) |
+| `CHANGES_review.md`, `CHANGES_filter1_name_screen.md`, `CHANGES_firm_import.md`, `CHANGES_ws_dating.md`, `CHANGES_delisting.md`, `CHANGES_portfolio_panel.md` | Changes to the filters and the firm-data pipeline (old script numbers, see below) |
 
 ## Open items
 

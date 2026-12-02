@@ -359,7 +359,7 @@ def build_baseline(root, uni: pd.DataFrame, cfg: BaselineConfig, load=None, regi
 
     base_cols = ["DSCD", "Date"] + [c for c in ["Country", "MarketCAP", "MarketCAP_EUR", "Close", "UnadjClose",
                                                  "MTBV", "ReturnIndex", "ReturnIndex_EUR", "size_group",
-                                                 "size_group_country", "n_days", "delisting_date"]
+                                                 "size_group_country", "n_days", "delisting_date", "IsPenny"]
                                     if c in uni.columns]
     m = add_returns(uni[base_cols])
     m = attach_point_in_time(m, snaps, variables, max_age, extra)

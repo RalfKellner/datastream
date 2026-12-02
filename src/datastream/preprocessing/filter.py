@@ -1376,7 +1376,7 @@ class DSPreprocess:
         return panel_filtered.reset_index(drop=True)
 
     @staticmethod
-    def filter_penny_stocks(panel, threshold=0.05):
+    def filter_penny_stocks(panel, threshold=0.05, mode="drop", flag_col="IsPenny"):
         """
         Filters out stocks from the investment universe for month t when their previous month's
         unadjusted close price ('UnadjClose') is in the lowest quartile of stocks available in that month.
@@ -1391,9 +1391,19 @@ class DSPreprocess:
             panel (pd.DataFrame): DataFrame with daily observations containing at least the columns
                                   'Date', 'Stock', and 'UnadjClose'.
 
+        Args (continued):
+            mode (str): "drop" (default, L&S): remove the penny stock-months. "flag": keep all rows and set
+                        `flag_col` to 1 for penny stock-months, 0 otherwise (used for the portfolio panel, where
+                        the universe is defined in the modelling code and next-month returns of stocks that
+                        become penny stocks must not be lost; see CHANGES_portfolio_panel.md).
+            flag_col (str): Name of the flag column in "flag" mode.
+
         Returns:
-            pd.DataFrame: The filtered DataFrame with stocks removed based on the described criteria.
+            pd.DataFrame: The filtered DataFrame with stocks removed based on the described criteria
+                          ("drop") or the full DataFrame with the flag column ("flag").
         """
+        if mode not in ("drop", "flag"):
+            raise ValueError(f"mode must be 'drop' or 'flag', not {mode!r}")
         panel = panel.copy()
         panel['Date'] = pd.to_datetime(panel['Date'])
         panel['Month'] = panel['Date'].dt.to_period('M')  # Extract month
@@ -1416,9 +1426,14 @@ class DSPreprocess:
         panel['q'] = panel.groupby('Month')['prev_UnadjClose'].transform(lambda x: x.quantile(threshold))
 
         # Filter out stocks in month t if their previous month's UnadjClose is below the xth percentile.
-        panel_filtered = panel[
-            (panel['prev_UnadjClose'].isna()) | (panel['prev_UnadjClose'] >= panel['q'])
-            ].copy()
+        keep = (panel['prev_UnadjClose'].isna()) | (panel['prev_UnadjClose'] >= panel['q'])
+        if mode == "flag":
+            panel[flag_col] = (~keep).astype("int8")
+            panel.drop(columns=['Month', 'q'], inplace=True)
+            print(f"Filter (21) flagged ~{round(100 * (1 - keep.mean()), 4)}% of observations as penny "
+                  f"stock-months ({flag_col} = 1); no rows removed")
+            return panel
+        panel_filtered = panel[keep].copy()
 
         panel_filtered.drop(columns=['Month', 'q'], inplace=True)
 
