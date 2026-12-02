@@ -26,6 +26,13 @@ from datastream.preprocessing.filter import DSPreprocess
     ("ALPHA DEAD - BANKRUPT MAY 97", True, "performance", "1997-05-31"),
     ("ALPHA DEAD - BANKRUPT 04/94", True, "performance", "1994-04-30"),
     ("ALPHA DEAD - DEAD", True, "unknown", None),
+    ("ALPHA DEAD - T/O 915580", True, "merger", None),
+    ("ALPHA DEAD - T/O BY CASH", True, "merger", None),
+    ("ALPHA DEAD 12/03/04 USE 93457K", True, "merger", "2004-03-12"),
+    ("ALPHA DEAD - 10/16/2003", True, "unknown", "2003-10-16"),
+    ("ALPHA DEAD - 21/0706", True, "unknown", None),
+    ("ALPHA DEAD - COMPANY IN LUIQ", True, "performance", None),
+    ("ALPHA DEAD - LIQUIDATED", True, "performance", None),
     ("ALPHA CORP", False, None, None),
     ("PNC WARRANTS 31/8/93 DEAD - DELIST 15/09/93", True, "unknown", "1993-09-15"),   # date in the name ignored
 ])

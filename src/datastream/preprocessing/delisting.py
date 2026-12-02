@@ -21,7 +21,8 @@ parse_delisting_info(statics)
                         written as "MERGER ...", from about 2008 on every dead line reads "DELIST.dd/mm/yy",
                         takeovers included. The type is therefore NOT a time-consistent delisting reason and
                         is only reported (see CHANGES_delisting.md).
-    DelistingDateText   first date in the status text (dd/mm/yy, d/m/yy, dd/mm/yyyy, dd.mm.yy; a month and
+    DelistingDateText   first date in the status text (dd/mm/yy, d/m/yy, dd/mm/yyyy, dd.mm.yy; mm/dd/yyyy only
+                        where dd/mm is impossible; a month and
                         year such as "04/94" or "MAY 97" -> last day of the month)
     DelistingDate       = DelistingDateText (filled by fill_missing_delisting_dates where missing)
     DelistingDateSource "ename" | "last_return" | missing
@@ -43,10 +44,10 @@ STATUS_REGEX = re.compile(r"\b(DEAD|EXPIRED)\b(.*)$")
 # merger / acquisition / takeover / exchange into another line (no performance-related delisting)
 MERGER_REGEX = re.compile(
     r"MERG|MERRG|ACQ|AQD|AQCD|AQRD|ACCRED|T/OVER|TAKE ?OVER|TKOVR|EXCH|\bSEE\b|CONV|AMALG|REORG"
-    r"|\bBY\s+[0-9A-Z]{6}\b|\bW/\s*[0-9A-Z]{6}\b",
+    r"|\bT/O\b|\bUSE\s+[0-9A-Z]{6}\b|\bBY\s+[0-9A-Z]{6}\b|\bW/\s*[0-9A-Z]{6}\b",
 )
 # explicit performance-related reason (bankruptcy, liquidation)
-PERFORMANCE_REGEX = re.compile(r"BANKR|B'RUPT|BKRPT|CHAP\.?\s*11|CHAPTER|LIQUID|RECEIVER|INSOLV")
+PERFORMANCE_REGEX = re.compile(r"BANKR|B'RUPT|BKRPT|CHAP\.?\s*11|CHAPTER|LIQUID|\bLUIQ|\bLIQ\b|RECEIVER|INSOLV")
 
 DATE_REGEX = re.compile(r"(?<!\d)(\d{1,2})[/.](\d{1,2})[/.](\d{2}|\d{4})(?!\d)")
 MM_YY_REGEX = re.compile(r"(?<![\d/.])(\d{1,2})/(\d{2})(?![\d/.])")
@@ -67,8 +68,11 @@ def _year(y: str) -> int:
 def parse_status_date(text: str) -> pd.Timestamp:
     """First valid date in a status text, NaT if none."""
     for d, m, y in DATE_REGEX.findall(text):
+        d, m = int(d), int(m)
+        if m > 12 and d <= 12:      # US order mm/dd/yyyy (only where dd/mm is impossible, e.g. 10/16/2003)
+            d, m = m, d
         try:
-            return pd.Timestamp(year=_year(y), month=int(m), day=int(d))
+            return pd.Timestamp(year=_year(y), month=m, day=d)
         except ValueError:
             continue
     for mo, y in MM_YY_REGEX.findall(text):          # "BANKRUPT 04/94" -> end of April 1994

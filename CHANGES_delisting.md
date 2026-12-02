@@ -95,6 +95,22 @@ in the 2010s. Consequences:
 * Fallback date for 2,840 dead lines (2,698 merger texts); 222 remain without a date (mostly `DEAD - DEAD`,
   `EXPIRED`); they have no non-zero return and are removed by filter (11).
 
+## EU diagnostic (2 December 2026, all 35,616 European lines, `--panels`)
+
+* 23,433 dead lines; with a date in the text: 10,466 (old regex) → 21,905. Frequent European forms:
+  `DEAD - dd/mm/yy` (8,528), `DEAD - DELIST dd/mm/yy` (1,239), `DEAD - DEAD dd/mm/yy` (842), takeovers as
+  `T/O BY <code>`, `T/O <code>`, `T/O CASH`, `EXCHANGE INTO`, `CONVERSION`, replacements as `dd/mm/yy USE <code>`.
+  Added after this check: `T/O` and `USE <code>` as merger texts, `LIQ`/`LUIQ` as performance, US date order
+  (`10/16/2003`) where dd/mm is impossible.
+* Text date minus last non-zero return (15,148 lines): median 8 days, 25%–75%: 1–64 days, 95%: 641 days;
+  1,228 lines more than a year after the last price change, 105 more than a month before it. European lines
+  often stop trading (suspension, no price changes) long before Datastream's delisting date; filter (13) keeps
+  at most nine padded days before the text date, so these frozen tails are removed in either case.
+* Fallback date for 1,271 lines (935 takeover texts, which in Europe rarely carry a date); 257 remain without a
+  date (mostly `DEAD - DEAD`, `DEAD`; no non-zero return, removed by filter (11)).
+* Wording over time: takeover texts hardly ever carry a date; `DELIST.` dominates from 2015 on. The type is even
+  less usable as a delisting reason than in the US.
+
 ## How to check
 
 ```
